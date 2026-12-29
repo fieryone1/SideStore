@@ -100,11 +100,20 @@ func probeFailover() async throws {
     let servers = ["https://ani.sidestore.io", "https://new.ani.sidestore.io", "https://mac-ani.jkcoxson.com"].map { URL(string: $0)! }
     let (data, blob) = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 2, identifier: UUID(), onSuccess: { print("PROBE failover from default used \($0)") })
     print("PROBE failover otp=\(data.oneTimePassword.count) adi=\(blob?.count ?? 0)")
-    for (attempt, wait) in [0, 15, 15, 0].enumerated() {
+    for attempt in 0..<3 {
+        do {
+            _ = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 0, identifier: UUID(), newIdentifier: { UUID() }, onSuccess: { print("PROBE new ID per server #\(attempt) used \($0)") })
+        } catch { print("PROBE new ID per server #\(attempt) FAILED \(error.localizedDescription)") }
+    }
+    // How long the same identifier stays refused after an unfinished start.
+    for wait in [5, 20, 40] {
+        let id = UUID()
+        _ = try? await manager.fetchAnisetteDataWithFailover(servers: [servers[1]], identifier: id)
         try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
         do {
-            _ = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 0, identifier: UUID(), onSuccess: { print("PROBE failover past dead servers #\(attempt) wait=\(wait) used \($0)") })
-        } catch { print("PROBE failover past dead servers #\(attempt) wait=\(wait) FAILED \(error.localizedDescription)") }
+            _ = try await manager.fetchAnisetteDataWithFailover(servers: [servers[2]], identifier: id)
+            print("PROBE same ID after \(wait)s accepted")
+        } catch { print("PROBE same ID after \(wait)s FAILED \(error.localizedDescription)") }
     }
 }
 
