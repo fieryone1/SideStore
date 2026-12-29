@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: patched-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     # xcode-27 is what upstream uses. macos-26 is a fallback for when it has no free runners.
@@ -32,10 +36,6 @@ jobs:
         with:
           xcode-version: ${{ matrix.xcode }}
 
-      - name: Test SideSign
-        working-directory: Dependencies/SideSign
-        run: swift test
-
       - name: Build
         run: python3 scripts/ci/workflow.py build
 
@@ -53,3 +53,8 @@ jobs:
         with:
           name: build-logs-xcode-${{ matrix.xcode }}
           path: build/logs
+
+      - name: Test SideSign
+        if: ${{ !cancelled() }}
+        working-directory: Dependencies/SideSign
+        run: swift test
