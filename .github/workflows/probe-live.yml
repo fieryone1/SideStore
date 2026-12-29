@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -41,4 +41,4 @@ jobs:
           swift build --product LiveProbe 2>&1 | grep -E 'error|Compiling|Build' | tail -40
           BIN=$(swift build --show-bin-path)/LiveProbe
           test -x "$BIN"
-          for v in failover https://mac-ani.jkcoxson.com https://ani.jkcoxson.com https://omni.ethxn.xyz https://new.ani.sidestore.io; do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done
+          for v in failover; do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done

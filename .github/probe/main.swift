@@ -100,7 +100,12 @@ func probeFailover() async throws {
     let servers = ["https://ani.sidestore.io", "https://new.ani.sidestore.io", "https://mac-ani.jkcoxson.com"].map { URL(string: $0)! }
     let (data, blob) = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 2, identifier: UUID(), onSuccess: { print("PROBE failover from default used \($0)") })
     print("PROBE failover otp=\(data.oneTimePassword.count) adi=\(blob?.count ?? 0)")
-    _ = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 0, identifier: UUID(), onSuccess: { print("PROBE failover past dead servers used \($0)") })
+    for (attempt, wait) in [0, 15, 15, 0].enumerated() {
+        try await Task.sleep(for: .seconds(wait))
+        do {
+            _ = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 0, identifier: UUID(), onSuccess: { print("PROBE failover past dead servers #\(attempt) wait=\(wait) used \($0)") })
+        } catch { print("PROBE failover past dead servers #\(attempt) wait=\(wait) FAILED \(error.localizedDescription)") }
+    }
 }
 
 let arg = CommandLine.arguments.dropFirst().first ?? "library"
