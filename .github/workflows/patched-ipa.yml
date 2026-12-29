@@ -10,7 +10,16 @@ permissions:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # xcode-27 is what upstream uses. macos-26 is a fallback for when it has no free runners.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: xcode-27
+            xcode: "27.2"
+          - runner: macos-26
+            xcode: "26.6"
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -21,7 +30,7 @@ jobs:
 
       - uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
-          xcode-version: "27.2"
+          xcode-version: ${{ matrix.xcode }}
 
       - name: Test SideSign
         working-directory: Dependencies/SideSign
@@ -35,12 +44,12 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: SideStore-patched-ipa
+          name: SideStore-patched-ipa-xcode-${{ matrix.xcode }}
           path: SideStore.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: build-logs
+          name: build-logs-xcode-${{ matrix.xcode }}
           path: build/logs
