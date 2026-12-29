@@ -79,6 +79,10 @@ func probeLibrary(remote: URL?) async throws {
     let manager = AnisetteDataManager(baseDirectory: base)
     let source = URL(string: "https://servers.sidestore.io/servers.json")!
     let mode: AnisetteMode = remote.map { .remote(server: $0) } ?? .remoteODA(sourceURL: source, fallbackURL: URL(string: "https://zzz.haus/oda.json")!)
+    if let remote {
+        let (d, _) = try await URLSession.shared.data(from: remote.appendingPathComponent("v3/client_info"))
+        print("PROBE server [\(tag)] reports \(String(decoding: d.prefix(300), as: UTF8.self))")
+    }
     let id = UUID()
     let (first, blob) = try await manager.fetchAnisetteData(mode: mode, identifier: id)
     print("PROBE library [\(tag)] REGISTERED adi.pb=\(blob?.count ?? 0) serial=\(first.serialNumber) info=\(first.clientInfo)")
@@ -86,7 +90,7 @@ func probeLibrary(remote: URL?) async throws {
     let (second, again) = try await fresh.fetchAnisetteData(mode: mode, identifier: id, existingAdiBlob: blob)
     print("PROBE library [\(tag)] reuse sameMachine=\(first.machineID == second.machineID) registeredAgain=\(again != nil)")
     do {
-        _ = try await DeveloperPortal.shared.authenticate(appleID: "probe-\(UUID().uuidString.prefix(8))@example.invalid", password: UUID().uuidString, anisetteData: second, xcodeVersion: "26.0 (26A242)")
+        _ = try await DeveloperPortal.shared.authenticate(appleID: "probe-\(UUID().uuidString.prefix(8))@example.invalid", password: UUID().uuidString, anisetteData: second, xcodeVersion: "27.0 (27A5218g)")
         print("PROBE signin [\(tag)] unexpectedly succeeded")
     } catch { print("PROBE signin [\(tag)] \(String(describing: error).prefix(300))") }
 }
