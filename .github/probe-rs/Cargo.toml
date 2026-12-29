@@ -4,7 +4,7 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-isideload = { version = "=1.0.2", default-features = false, features = ["tokio-mt"] }
+isideload = { version = "=1.0.2" }
 rootcause = "*"
 tokio = { version = "1", features = ["full"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
