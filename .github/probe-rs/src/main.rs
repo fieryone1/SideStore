@@ -6,6 +6,7 @@ use rootcause::prelude::Report;
 
 #[tokio::main]
 async fn main() {
+    rustls::crypto::ring::default_provider().install_default().unwrap();
     tracing_subscriber::fmt().with_env_filter("isideload=debug").with_ansi(false).init();
     let pid = std::process::id();
     for server in ["mac-ani.jkcoxson.com", "ani.iloader.app", "new.ani.sidestore.io", "ani3.stikstore.app", "ani.sidestore.io"] {
