@@ -1,0 +1,21 @@
+name: Probe iloader library
+
+on:
+  push:
+    branches: [ci/probe-iloader]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - working-directory: .github/probe-rs
+        run: |
+          rustup update stable --no-self-update >/dev/null
+          cargo build 2>&1 | grep -E '^error|^ +-->|Finished' -A6 | head -80
+          timeout 300 ./target/debug/probe 2>&1 | grep -vE '"(cpim|spim|adi_pb|ptm|tk)"'
