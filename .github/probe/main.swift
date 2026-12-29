@@ -101,7 +101,7 @@ func probeFailover() async throws {
     let (data, blob) = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 2, identifier: UUID(), onSuccess: { print("PROBE failover from default used \($0)") })
     print("PROBE failover otp=\(data.oneTimePassword.count) adi=\(blob?.count ?? 0)")
     for (attempt, wait) in [0, 15, 15, 0].enumerated() {
-        try await Task.sleep(for: .seconds(wait))
+        try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
         do {
             _ = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 0, identifier: UUID(), onSuccess: { print("PROBE failover past dead servers #\(attempt) wait=\(wait) used \($0)") })
         } catch { print("PROBE failover past dead servers #\(attempt) wait=\(wait) FAILED \(error.localizedDescription)") }
