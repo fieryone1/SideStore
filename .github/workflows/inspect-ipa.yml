@@ -13,8 +13,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: SideStore-patched-ipa-xcode-26.6
-          run-id: 52529248341
+          name: SideStore-patched-ipa-xcode-27.2
+          run-id: 52543188739
           github-token: ${{ github.token }}
       - run: |
           sha256sum SideStore.ipa
