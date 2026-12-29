@@ -12,7 +12,7 @@ func need<T>(_ v: T?) throws -> T { guard let v else { throw Missing() }; return
 
 func probeVariant(_ variant: String) async throws {
         let manager = AnisetteDataManager()
-        try await manager.setupFromRemote(serverSourceURL: URL(string: "https://servers.sidestore.io/servers.json")!)
+        try await manager.setupFromRemote(serverSourceURL: URL(string: "https://servers.sidestore.io/servers.json")!, fallbackODAURL: URL(string: "https://zzz.haus/oda.json")!)
         let libs = manager.libsDir.path
         let prov = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: prov, withIntermediateDirectories: true)
@@ -78,7 +78,7 @@ func probeLibrary(remote: URL?) async throws {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let manager = AnisetteDataManager(baseDirectory: base)
     let source = URL(string: "https://servers.sidestore.io/servers.json")!
-    let mode: AnisetteMode = remote.map { .remote(server: $0) } ?? .remoteODA(sourceURL: source)
+    let mode: AnisetteMode = remote.map { .remote(server: $0) } ?? .remoteODA(sourceURL: source, fallbackURL: URL(string: "https://zzz.haus/oda.json")!)
     let id = UUID()
     let (first, blob) = try await manager.fetchAnisetteData(mode: mode, identifier: id)
     print("PROBE library [\(tag)] REGISTERED adi.pb=\(blob?.count ?? 0) serial=\(first.serialNumber) info=\(first.clientInfo)")

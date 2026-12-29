@@ -4,6 +4,10 @@ on:
   push:
     branches: [ci/probe-live]
 
+concurrency:
+  group: probe-live
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -12,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, macos-26]
+        os: [macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -24,12 +28,6 @@ jobs:
           ref: fix/anisette-registration
           path: sidesign
           persist-credentials: false
-      - if: runner.os == 'Linux'
-        run: |
-          swift --version
-          curl -fsSL https://github.com/mahee96/unicorn/releases/latest/download/unicorn-linux-x86_64.tar.gz -o /tmp/u.tgz
-          mkdir -p /tmp/u && tar -xzf /tmp/u.tgz -C /tmp/u
-          sudo mkdir -p /usr/include/unicorn && sudo cp -r /tmp/u/include/unicorn/* /usr/include/unicorn/ && sudo cp /tmp/u/lib/libunicorn.a /usr/lib/
       - name: Probe
         working-directory: sidesign
         run: |
@@ -43,4 +41,4 @@ jobs:
           swift build --product LiveProbe 2>&1 | grep -E 'error|Compiling|Build' | tail -40
           BIN=$(swift build --show-bin-path)/LiveProbe
           test -x "$BIN"
-          for v in current label label+serial+lu all iloader library https://ani.sidestore.io; do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done
+          for v in current label label+serial+lu all iloader library $(curl -fsS https://servers.sidestore.io/servers.json | python3 -c "import json,sys; print(*[x['address'] for x in json.load(sys.stdin)['servers'] if x['address'].startswith('https')][:6])"); do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done
