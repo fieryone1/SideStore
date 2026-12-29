@@ -1,0 +1,36 @@
+name: Inspect patched IPA
+
+on:
+  push:
+    branches: [ci/inspect-ipa]
+
+permissions:
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: SideStore-patched-ipa-xcode-26.6
+          run-id: 52516794929
+          github-token: ${{ github.token }}
+      - run: |
+          sha256sum SideStore.ipa
+          unzip -qo SideStore.ipa -d x
+          cd x/Payload/SideStore.app
+          ls
+          python3 - <<'PY'
+          import plistlib
+          p = plistlib.load(open('Info.plist', 'rb'))
+          for k in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'MinimumOSVersion', 'DTSDKName', 'ALTAppGroups'):
+              print(k, '=', p.get(k))
+          PY
+          test ! -e embedded.mobileprovision && echo "no provisioning profile (unsigned)"
+          find . -name '*.appex' -o -name '*.framework' -o -name '*.dylib'
+          for s in C02000000000 com.apple.dt.Xcode X-Apple-Client-App-Name X-Apple-I-Client-Bundle-Id 'Retrying once with a new one'; do
+            echo "[$s] $(grep -rlaF "$s" . | tr '\n' ' ')"
+          done
+          echo "== hosts"
+          find . -type f -exec strings -n 8 {} + | grep -oE '(https?|wss?)://[A-Za-z0-9.-]+' | sort -u
