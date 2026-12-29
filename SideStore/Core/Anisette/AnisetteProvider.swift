@@ -45,6 +45,10 @@ enum AnisetteProvider {
             identifier: identifier,
             existingAdiBlob: existingBlob,
             headers: headers,
+            newIdentifier: {
+                AnisetteConfigManager.shared.resetIdentity()
+                return await AnisetteConfigManager.shared.resolveDeviceIdentifier()
+            },
             onError: { error in
                 if let anisetteError = error as? SideSign.AnisetteError,
                    case .outdatedV1Server(let serverURL, _) = anisetteError {
