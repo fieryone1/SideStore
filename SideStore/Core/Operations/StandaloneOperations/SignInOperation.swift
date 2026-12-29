@@ -128,7 +128,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
             if self.isCancelled { throw OperationError.cancelled }
             
             do {
-                let (account, session) = try await self.signIn(appleID: appleID, password: password)
+                let (account, session) = try await self.signInReplacingRefusedIdentity(appleID: appleID, password: password)
                 self.debugLog("[SignInOperation] authenticationLoop: signIn succeeded.")
                 
                 await handler.handleSignInResult(.success((account, session)))
@@ -139,6 +139,19 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
                 self.debugLog("[SignInOperation] authenticationLoop: Attempt failed with error: \(error)")
                 await handler.handleSignInResult(.failure(error))
             }
+        }
+    }
+    
+    /// Signs in, retrying once with a new anisette identity if Apple refuses the current one (-29004).
+    /// A single retry caps this at two attempts per tap, so it cannot lock the account by looping.
+    private func signInReplacingRefusedIdentity(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
+        do {
+            return try await self.signIn(appleID: appleID, password: password)
+        } catch ALTServerError.underlyingError(code: -29004, message: _) {
+            if self.isCancelled { throw OperationError.cancelled }
+            self.debugLog("[SignInOperation] Apple refused the anisette identity (-29004). Retrying once with a new one...")
+            AnisetteConfigManager.shared.resetIdentity()
+            return try await self.signIn(appleID: appleID, password: password)
         }
     }
     

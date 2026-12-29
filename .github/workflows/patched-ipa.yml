@@ -1,0 +1,46 @@
+name: Patched unsigned IPA
+
+on:
+  push:
+    branches: [fix/apple-sign-in]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - run: brew install ldid xcbeautify
+
+      - uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "27.2"
+
+      - name: Test SideSign
+        working-directory: Dependencies/SideSign
+        run: swift test
+
+      - name: Build
+        run: python3 scripts/ci/workflow.py build
+
+      - name: Summarise IPA
+        run: shasum -a 256 SideStore.ipa | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SideStore-patched-ipa
+          path: SideStore.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build-logs
+          path: build/logs
