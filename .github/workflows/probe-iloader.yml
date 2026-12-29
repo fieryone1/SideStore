@@ -17,6 +17,6 @@ jobs:
       - working-directory: .github/probe-rs
         run: |
           rustup update stable --no-self-update >/dev/null
-          sudo apt-get install -y -q libdbus-1-dev pkg-config >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q libdbus-1-dev pkg-config >/dev/null
           cargo build > build.log 2>&1 || { grep -E "^error" -A8 build.log | head -60; exit 1; }
           timeout 300 ./target/debug/probe 2>&1 | grep -vE '"(cpim|spim|adi_pb|ptm|tk)"'
