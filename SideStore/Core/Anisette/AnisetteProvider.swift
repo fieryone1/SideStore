@@ -21,7 +21,11 @@ enum AnisetteProvider {
     }
 
     private static func fetchRemote(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
-        let serverUrlStrings = await AnisetteServersManager.shared.getActiveServerURLs()
+        var serverUrlStrings = await AnisetteServersManager.shared.getActiveServerURLs()
+        if serverUrlStrings.isEmpty {
+            // First launch, before the daily sync has fetched the list.
+            serverUrlStrings = AppConstants.Anisette.Servers.macServerURLs
+        }
         let servers = serverUrlStrings.compactMap { URL(string: $0) }
         guard !servers.isEmpty else {
             throw AnisetteError.noServersConfigured
@@ -68,5 +72,17 @@ enum AnisetteProvider {
         }
 
         return anisetteData
+    }
+
+    /// Resyncs the stored identity on the server that made it, when Apple asks for that during sign-in.
+    static func resync(_ current: ALTAnisetteData, sim: String) async throws -> ALTAnisetteData {
+        guard let server = URL(string: UserDefaults.standard.menuAnisetteURL),
+              let blob = AnisetteConfigManager.shared.anisetteAdiBlob.flatMap({ Data(base64Encoded: $0) }) else {
+            throw AnisetteError.noServersConfigured
+        }
+        let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
+        return try await SideSign.AnisetteDataManager.shared.resync(
+            server: server, identifier: identifier, adiBlob: blob, sim: sim, current: current
+        )
     }
 }

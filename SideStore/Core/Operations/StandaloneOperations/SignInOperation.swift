@@ -142,23 +142,34 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
         }
     }
     
-    /// Signs in, retrying once with a new anisette identity if Apple refuses the current one (-29004).
-    /// A single retry caps this at two attempts per tap, so it cannot lock the account by looping.
+    /// Signs in, recovering at most once from each of the two ways Apple refuses the anisette identity.
+    /// The fixed limits mean that one tap cannot lock the account by looping.
     private func signInReplacingRefusedIdentity(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
-        do {
-            return try await self.signIn(appleID: appleID, password: password)
-        } catch ALTServerError.underlyingError(code: -29004, message: _) {
-            if self.isCancelled { throw OperationError.cancelled }
-            self.debugLog("[SignInOperation] Apple refused the anisette identity (-29004). Retrying once with a new one...")
-            AnisetteConfigManager.shared.resetIdentity()
-            return try await self.signIn(appleID: appleID, password: password)
+        var anisetteData = try await self.getAnisetteData()
+        var didReset = false
+        var didResync = false
+        
+        while true {
+            do {
+                return try await self.signIn(appleID: appleID, password: password, anisetteData: anisetteData)
+            } catch ALTServerError.underlyingError(code: -29004, message: _) where !didReset {
+                didReset = true
+                if self.isCancelled { throw OperationError.cancelled }
+                self.debugLog("[SignInOperation] Apple refused the anisette identity (-29004). Retrying once with a new one...")
+                AnisetteConfigManager.shared.resetIdentity()
+                anisetteData = try await self.getAnisetteData()
+            } catch ALTServerError.anisetteResyncRequired(let sim) where !didResync {
+                didResync = true
+                if self.isCancelled { throw OperationError.cancelled }
+                self.debugLog("[SignInOperation] Apple asked for an anisette resync. Retrying once after it...")
+                anisetteData = try await AnisetteProvider.resync(anisetteData, sim: sim)
+            }
         }
     }
     
-    private func signIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
+    private func signIn(appleID: String, password: String, anisetteData: ALTAnisetteData) async throws -> (ALTAccount, ALTAppleAPISession) {
         self.appleIDEmailAddress = appleID
         
-        let anisetteData = try await self.getAnisetteData()
         let handler = self.signInHandler
         
         let xcodeVersion = await AnisetteConfigManager.shared.resolvedXcodeVersion()
