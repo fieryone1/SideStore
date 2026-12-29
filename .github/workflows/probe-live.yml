@@ -1,0 +1,46 @@
+name: Probe anisette library
+
+on:
+  push:
+    branches: [ci/probe-live]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/SideSign
+          ref: fix/anisette-registration
+          path: sidesign
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          swift --version
+          curl -fsSL https://github.com/mahee96/unicorn/releases/latest/download/unicorn-linux-x86_64.tar.gz -o /tmp/u.tgz
+          mkdir -p /tmp/u && tar -xzf /tmp/u.tgz -C /tmp/u
+          sudo mkdir -p /usr/include/unicorn && sudo cp -r /tmp/u/include/unicorn/* /usr/include/unicorn/ && sudo cp /tmp/u/lib/libunicorn.a /usr/lib/
+      - name: Probe
+        working-directory: sidesign
+        run: |
+          mkdir LiveProbe && cp ../.github/probe/main.swift LiveProbe/
+          python3 - <<'PY'
+          s = open('Package.swift').read()
+          t = '.executableTarget(name: "LiveProbe", dependencies: ["SideSign", "AnisetteKit", .product(name: "Crypto", package: "swift-crypto")], path: "LiveProbe"),\n        '
+          i = s.index('.testTarget(')
+          open('Package.swift', 'w').write(s[:i] + t + s[i:])
+          PY
+          swift build --product LiveProbe 2>&1 | grep -E 'error|Compiling|Build' | tail -40
+          BIN=$(swift build --show-bin-path)/LiveProbe
+          test -x "$BIN"
+          for v in current label label+serial+lu all iloader library https://ani.sidestore.io; do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done

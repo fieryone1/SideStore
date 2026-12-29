@@ -1,13 +1,16 @@
 import AnisetteKit
 import Crypto
 import Foundation
-import Testing
-@testable import SideSign
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import SideSign
 
-// Registers a throwaway anisette identity with Apple. No Apple ID is involved.
-struct ProbeTests {
-    @Test func probe() async throws {
-        let variant = ProcessInfo.processInfo.environment["PROBE"] ?? ""
+// Talks to Apple with throwaway identities only. No real Apple ID is involved.
+struct Missing: Error {}
+func need<T>(_ v: T?) throws -> T { guard let v else { throw Missing() }; return v }
+
+func probeVariant(_ variant: String) async throws {
         let manager = AnisetteDataManager()
         try await manager.setupFromRemote(serverSourceURL: URL(string: "https://servers.sidestore.io/servers.json")!)
         let libs = manager.libsDir.path
@@ -54,8 +57,8 @@ struct ProbeTests {
             return code == 200 ? plist : nil
         }
 
-        let urls = try #require(try await call("lookup", "https://gsa.apple.com/grandslam/GsService2/lookup", nil)?["urls"] as? [String: String])
-        let start = try #require(try await call("start", urls["midStartProvisioning"]!, [:])?["Response"] as? [String: Any])
+        let urls = try need(try await call("lookup", "https://gsa.apple.com/grandslam/GsService2/lookup", nil)?["urls"] as? [String: String])
+        let start = try need(try await call("start", urls["midStartProvisioning"]!, [:])?["Response"] as? [String: Any])
         let spim = [UInt8](Data(base64Encoded: start["spim"] as! String)!)
         let uc = UnicornAnisetteDataProvider()
         let s = try uc.startProvision(libDir: libs, provisioningDir: prov.path, identifier: bytes, spim: spim)
@@ -63,10 +66,34 @@ struct ProbeTests {
               let ptm = (end["ptm"] as? String).flatMap({ Data(base64Encoded: $0) }), let tk = (end["tk"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
             do { _ = try uc.startProvision(libDir: libs, provisioningDir: prov.path, identifier: bytes, spim: spim); print("PROBE [\(variant)] second start OK") }
             catch { print("PROBE [\(variant)] second start: \(error.localizedDescription)") }
-            Issue.record("refused"); return
+            return
         }
         let adi = try uc.endProvision(libDir: libs, provisioningDir: prov.path, identifier: bytes, session: s.session, ptm: [UInt8](ptm), tk: [UInt8](tk))
         let headers = try uc.getAnisetteHeaders(libDir: libs, provisioningDir: prov.path, identifier: bytes, adiPb: [UInt8](adi))
         print("PROBE [\(variant)] PROVISIONED adi.pb=\(adi.count) bytes, otp=\(headers.oneTimePassword.count) chars")
     }
+
+func probeLibrary(remote: URL?) async throws {
+    let tag = remote?.host ?? "on-device"
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let manager = AnisetteDataManager(baseDirectory: base)
+    let source = URL(string: "https://servers.sidestore.io/servers.json")!
+    let mode: AnisetteMode = remote.map { .remote(server: $0) } ?? .remoteODA(sourceURL: source)
+    let id = UUID()
+    let (first, blob) = try await manager.fetchAnisetteData(mode: mode, identifier: id)
+    print("PROBE library [\(tag)] REGISTERED adi.pb=\(blob?.count ?? 0) serial=\(first.serialNumber) info=\(first.clientInfo)")
+    let fresh = AnisetteDataManager(baseDirectory: base)
+    let (second, again) = try await fresh.fetchAnisetteData(mode: mode, identifier: id, existingAdiBlob: blob)
+    print("PROBE library [\(tag)] reuse sameMachine=\(first.machineID == second.machineID) registeredAgain=\(again != nil)")
+    do {
+        _ = try await DeveloperPortal.shared.authenticate(appleID: "probe-\(UUID().uuidString.prefix(8))@example.invalid", password: UUID().uuidString, anisetteData: second, xcodeVersion: "26.0 (26A242)")
+        print("PROBE signin [\(tag)] unexpectedly succeeded")
+    } catch { print("PROBE signin [\(tag)] \(String(describing: error).prefix(300))") }
 }
+
+let arg = CommandLine.arguments.dropFirst().first ?? "library"
+do {
+    if arg == "library" { try await probeLibrary(remote: nil) }
+    else if arg.hasPrefix("https://") { try await probeLibrary(remote: URL(string: arg)!) }
+    else { try await probeVariant(arg) }
+} catch { print("PROBE [\(arg)] FAILED \(error) | \(error.localizedDescription)") }
