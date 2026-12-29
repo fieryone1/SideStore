@@ -41,4 +41,4 @@ jobs:
           swift build --product LiveProbe 2>&1 | grep -E 'error|Compiling|Build' | tail -40
           BIN=$(swift build --show-bin-path)/LiveProbe
           test -x "$BIN"
-          for v in current label label+serial+lu all iloader library $(curl -fsS https://servers.sidestore.io/servers.json | python3 -c "import json,sys; print(*[x['address'] for x in json.load(sys.stdin)['servers'] if x['address'].startswith('https')][:6])"); do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done
+          for v in failover $(curl -fsS https://servers.sidestore.io/servers.json | python3 -c "import json,sys; print(*[x['address'] for x in json.load(sys.stdin)['servers'] if x['address'].startswith('https')])"); do "$BIN" "$v" 2>&1 | grep -E 'PROBE|AnisetteRegistration|error code' || echo "PROBE [$v] crashed or silent"; done

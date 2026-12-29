@@ -91,9 +91,18 @@ func probeLibrary(remote: URL?) async throws {
     } catch { print("PROBE signin [\(tag)] \(String(describing: error).prefix(300))") }
 }
 
+func probeFailover() async throws {
+    let manager = AnisetteDataManager(baseDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    let servers = ["https://ani.sidestore.io", "https://new.ani.sidestore.io", "https://mac-ani.jkcoxson.com"].map { URL(string: $0)! }
+    let (data, blob) = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 2, identifier: UUID(), onSuccess: { print("PROBE failover from default used \($0)") })
+    print("PROBE failover otp=\(data.oneTimePassword.count) adi=\(blob?.count ?? 0)")
+    _ = try await manager.fetchAnisetteDataWithFailover(servers: servers, startIndex: 0, identifier: UUID(), onSuccess: { print("PROBE failover past dead servers used \($0)") })
+}
+
 let arg = CommandLine.arguments.dropFirst().first ?? "library"
 do {
-    if arg == "library" { try await probeLibrary(remote: nil) }
+    if arg == "failover" { try await probeFailover() }
+    else if arg == "library" { try await probeLibrary(remote: nil) }
     else if arg.hasPrefix("https://") { try await probeLibrary(remote: URL(string: arg)!) }
     else { try await probeVariant(arg) }
 } catch { print("PROBE [\(arg)] FAILED \(error) | \(error.localizedDescription)") }
