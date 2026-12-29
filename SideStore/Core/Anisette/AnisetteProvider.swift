@@ -24,7 +24,7 @@ enum AnisetteProvider {
         var serverUrlStrings = await AnisetteServersManager.shared.getActiveServerURLs()
         if serverUrlStrings.isEmpty {
             // First launch, before the daily sync has fetched the list.
-            serverUrlStrings = AppConstants.Anisette.Servers.macServerURLs
+            serverUrlStrings = AppConstants.Anisette.Servers.registeringServerURLs
         }
         let servers = serverUrlStrings.compactMap { URL(string: $0) }
         guard !servers.isEmpty else {

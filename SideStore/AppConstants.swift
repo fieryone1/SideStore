@@ -96,9 +96,9 @@ public enum AppConstants {
 
         public enum Servers {
             public static let defaultSource        = "https://servers.sidestore.io/servers.json"
-            // Mac-based servers. Apple refuses to register identities from the Android-based ones.
-            public static let macServerURLs        = ["https://mac-ani.jkcoxson.com", "https://new.ani.sidestore.io"]
-            public static let defaultServerURL     = macServerURLs[0]
+            // Mac and Windows servers. Apple refuses to register identities from the Android-based ones.
+            public static let registeringServerURLs        = ["https://mac-ani.jkcoxson.com", "https://ani.jkcoxson.com"]
+            public static let defaultServerURL     = registeringServerURLs[0]
             public static let connectivityCheckURL = URL(string: "https://www.apple.com/library/test/success.html")!
         }
 
